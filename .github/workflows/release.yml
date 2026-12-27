@@ -11,26 +11,50 @@ permissions:
 
 jobs:
   build:
+    name: Build AppServ Control Center
     runs-on: windows-latest
 
     steps:
+      # 1. ดาวน์โหลด Source Code
       - name: Checkout
         uses: actions/checkout@v4
 
+      # 2. ติดตั้ง Node.js
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
 
+      # 3. ติดตั้ง Dependencies
       - name: Install Dependencies
-        run: npm install
+        run: npm ci
 
-      - name: Test
+      # 4. ทดสอบโปรแกรม
+      - name: Run Tests
         run: npm test
 
+      # 5. Build React + Electron เป็น Windows EXE
       - name: Build Windows EXE
-        run: npm run dist
+        run: npm run dist -- --publish never
 
+      # 6. ตรวจสอบไฟล์ EXE
+      - name: Verify Installer
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem "release" -Filter "*.exe" -File
+
+          if ($files.Count -eq 0) {
+            Write-Error "ไม่พบไฟล์ EXE ในโฟลเดอร์ release"
+            exit 1
+          }
+
+          Write-Host "พบไฟล์ติดตั้ง:"
+          $files | ForEach-Object {
+            Write-Host $_.FullName
+          }
+
+      # 7. เผยแพร่ GitHub Release
       - name: Publish Release
         uses: softprops/action-gh-release@v2
         with:
@@ -39,3 +63,4 @@ jobs:
             release/*.blockmap
             release/latest.yml
           generate_release_notes: true
+          fail_on_unmatched_files: false
