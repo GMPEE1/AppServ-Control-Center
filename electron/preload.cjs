@@ -9,5 +9,7 @@ contextBridge.exposeInMainWorld('appserv', {
   getServiceStatuses: () => ipcRenderer.invoke('services:status'),
   controlService: (service, action) => ipcRenderer.invoke('services:control', { service, action }),
   savePort: (service, port) => ipcRenderer.invoke('ports:save', { service, port }),
-  resetPort: (service) => ipcRenderer.invoke('ports:reset', { service })
+  resetPort: (service) => ipcRenderer.invoke('ports:reset', { service }),
+  selectConfigFile: (service) => ipcRenderer.invoke('dialog:select-config', service),
+  openQuickLink: (linkId) => ipcRenderer.invoke('links:open', linkId)
 });

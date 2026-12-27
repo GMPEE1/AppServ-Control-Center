@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
 const { execFile } = require('node:child_process');
 const fs = require('node:fs/promises');
 const path = require('node:path');
@@ -297,6 +297,31 @@ function registerIpcHandlers() {
   ipcMain.handle('services:control', (_event, args) => controlService(args?.service, args?.action));
   ipcMain.handle('ports:save', (_event, args) => savePort(args?.service, args?.port));
   ipcMain.handle('ports:reset', (_event, args) => resetPort(args?.service));
+  ipcMain.handle('dialog:select-config', async (_event, service) => {
+    const filters = service === 'apache'
+      ? [{ name: 'Apache configuration', extensions: ['conf'] }, { name: 'All files', extensions: ['*'] }]
+      : service === 'mysql'
+        ? [{ name: 'MySQL configuration', extensions: ['ini', 'cnf'] }, { name: 'All files', extensions: ['*'] }]
+        : null;
+    if (!filters) throw new Error('ไม่รู้จักประเภทไฟล์ Config');
+    const result = await dialog.showOpenDialog(mainWindow, {
+      title: service === 'apache' ? 'เลือกไฟล์ Apache httpd.conf' : 'เลือกไฟล์ MySQL my.ini',
+      properties: ['openFile'],
+      filters
+    });
+    return result.canceled || !result.filePaths[0] ? null : result.filePaths[0];
+  });
+  ipcMain.handle('links:open', async (_event, linkId) => {
+    const allowedLinks = {
+      github: 'https://github.com/GMPEE1/AppServ-Control-Center',
+      localhost: 'http://localhost/',
+      phpmyadmin: 'http://localhost/phpMyAdmin/'
+    };
+    const target = allowedLinks[linkId];
+    if (!target) throw new Error('ไม่รู้จักลิงก์ที่ร้องขอ');
+    await shell.openExternal(target);
+    return true;
+  });
 }
 
 function createWindow() {

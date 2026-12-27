@@ -11,6 +11,11 @@ import {
   FolderOpen,
   Gauge,
   LayoutDashboard,
+  Globe,
+  GitBranch,
+  ExternalLink,
+  House,
+  Folder,
   LoaderCircle,
   Moon,
   Play,
@@ -225,7 +230,36 @@ function ThemeChoice({ value, selected, label, description, icon: Icon, onClick 
   );
 }
 
-function SettingsPage({ settings, onChange, onSave, saving }) {
+function QuickLaunchPage({ onOpen, openingLink }) {
+  const links = [
+    { id: 'github', title: 'GitHub Project', subtitle: 'เว็บไซต์โปรเจกต์และดาวน์โหลดเวอร์ชันล่าสุด', url: 'github.com/GMPEE1/AppServ-Control-Center', icon: GitBranch, accent: 'github' },
+    { id: 'localhost', title: 'Localhost', subtitle: 'เปิดหน้าเว็บไซต์บนเครื่องของคุณ', url: 'http://localhost/', icon: House, accent: 'local' },
+    { id: 'phpmyadmin', title: 'phpMyAdmin', subtitle: 'จัดการฐานข้อมูล MySQL ผ่าน AppServ', url: 'localhost/phpMyAdmin/', icon: Database, accent: 'database' }
+  ];
+  return (
+    <div className="page-content quicklaunch-page">
+      <div className="page-heading-row">
+        <div><div className="eyebrow">QUICK ACCESS</div><h1>Quick Launch</h1><p className="page-description">ทางลัดเปิดเว็บไซต์และเครื่องมือที่ใช้กับ AppServ</p></div>
+      </div>
+      <div className="quicklaunch-grid">
+        {links.map(({ id, title, subtitle, url, icon: Icon, accent }) => (
+          <section className={`quicklaunch-card quicklaunch-${accent}`} key={id}>
+            <div className="quicklaunch-card-top"><div className="quicklaunch-icon"><Icon size={27} /></div><span className="quicklaunch-tag">QUICK LINK</span></div>
+            <h2>{title}</h2><p>{subtitle}</p>
+            <div className="quicklaunch-url"><Globe size={14} /><span>{url}</span></div>
+            <button className="button button-primary quicklaunch-button" onClick={() => onOpen(id)} disabled={openingLink === id}>
+              {openingLink === id ? <LoaderCircle className="spin" size={16} /> : <ExternalLink size={16} />}
+              {openingLink === id ? 'กำลังเปิด...' : 'เปิดใช้งาน'}
+            </button>
+          </section>
+        ))}
+      </div>
+      <div className="quicklaunch-note"><ShieldCheck size={17} /><span>ลิงก์จะเปิดด้วยเบราว์เซอร์เริ่มต้นของ Windows โดยไม่เปิดหน้าต่าง Browser ภายในโปรแกรม</span></div>
+    </div>
+  );
+}
+
+function SettingsPage({ settings, onChange, onSave, saving, onBrowsePath }) {
   const update = (key, value) => onChange((previous) => ({ ...previous, [key]: value }));
   return (
     <div className="page-content settings-page">
@@ -252,8 +286,8 @@ function SettingsPage({ settings, onChange, onSave, saving }) {
         <div className="settings-form-grid">
           <label className="field"><span>Apache Service Name</span><input value={settings.apacheServiceName} onChange={(event) => update('apacheServiceName', event.target.value)} placeholder="Apache24" /></label>
           <label className="field"><span>MySQL Service Name</span><input value={settings.mysqlServiceName} onChange={(event) => update('mysqlServiceName', event.target.value)} placeholder="mysql8" /></label>
-          <label className="field field-wide"><span>Apache httpd.conf Path</span><div className="path-input"><FolderOpen size={16} /><input value={settings.apacheConfigPath} onChange={(event) => update('apacheConfigPath', event.target.value)} placeholder="C:\AppServ\Apache24\conf\httpd.conf" /></div></label>
-          <label className="field field-wide"><span>MySQL my.ini Path</span><div className="path-input"><FolderOpen size={16} /><input value={settings.mysqlConfigPath} onChange={(event) => update('mysqlConfigPath', event.target.value)} placeholder="C:\AppServ\MySQL\my.ini" /></div></label>
+          <div className="field field-wide"><span>Apache httpd.conf Path</span><div className="file-picker-row"><div className="path-input"><FolderOpen size={16} /><input value={settings.apacheConfigPath} readOnly aria-label="Apache httpd.conf path" /></div><button className="button button-quiet browse-button" onClick={() => onBrowsePath('apache')}><Folder size={16} /> Browse</button></div></div>
+          <div className="field field-wide"><span>MySQL my.ini Path</span><div className="file-picker-row"><div className="path-input"><FolderOpen size={16} /><input value={settings.mysqlConfigPath} readOnly aria-label="MySQL my.ini path" /></div><button className="button button-quiet browse-button" onClick={() => onBrowsePath('mysql')}><Folder size={16} /> Browse</button></div></div>
         </div>
       </section>
 
@@ -278,6 +312,7 @@ export default function App() {
   const [busyService, setBusyService] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
   const [savingSettings, setSavingSettings] = useState(false);
+  const [openingLink, setOpeningLink] = useState(null);
   const [toast, setToast] = useState(null);
   const toastTimer = useRef(null);
   const busyRef = useRef(false);
@@ -418,8 +453,32 @@ export default function App() {
     }
   };
 
+  const handleBrowsePath = async (service) => {
+    try {
+      const selectedPath = await window.appserv.selectConfigFile(service);
+      if (!selectedPath) return;
+      const key = service === 'apache' ? 'apacheConfigPath' : 'mysqlConfigPath';
+      setSettings((previous) => ({ ...previous, [key]: selectedPath }));
+      showToast('success', 'เลือกไฟล์ Config แล้ว กรุณากด Save Settings');
+    } catch (error) {
+      showToast('error', error.message || 'เปิดหน้าต่างเลือกไฟล์ไม่สำเร็จ');
+    }
+  };
+
+  const handleOpenQuickLink = async (linkId) => {
+    setOpeningLink(linkId);
+    try {
+      await window.appserv.openQuickLink(linkId);
+    } catch (error) {
+      showToast('error', error.message || 'เปิดลิงก์ไม่สำเร็จ');
+    } finally {
+      setOpeningLink(null);
+    }
+  };
+
   const navigation = useMemo(() => [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+    { id: 'quicklaunch', label: 'Quick Launch', icon: Globe },
     { id: 'settings', label: 'Settings', icon: SettingsIcon }
   ], []);
 
@@ -447,13 +506,13 @@ export default function App() {
             {admin ? <ShieldCheck size={16} /> : <ShieldAlert size={16} />}
             <span>{admin ? 'Administrator' : admin === false ? 'สิทธิ์ไม่เพียงพอ' : 'กำลังตรวจสอบสิทธิ์'}</span>
           </div>
-          <div className="sidebar-version"><span>APP VERSION</span><strong>v1.1.0</strong></div>
+          <div className="sidebar-version"><span>APP VERSION</span><strong>v1.2.0</strong></div>
         </div>
       </aside>
 
       <main className="main-panel">
         <header className="topbar">
-          <div className="breadcrumb"><span>AppServ Control Center</span><ChevronRight size={14} /><strong>{page === 'dashboard' ? 'Dashboard' : 'Settings'}</strong></div>
+          <div className="breadcrumb"><span>AppServ Control Center</span><ChevronRight size={14} /><strong>{page === 'dashboard' ? 'Dashboard' : page === 'settings' ? 'Settings' : 'Quick Launch'}</strong></div>
           <div className="topbar-right"><span className="windows-tag">WINDOWS DESKTOP</span><div className="topbar-avatar">GM</div></div>
         </header>
 
@@ -462,7 +521,9 @@ export default function App() {
         ) : (
           page === 'dashboard'
             ? <Dashboard settings={settings} statuses={statuses} busyService={busyService} refreshing={refreshing} onRefresh={() => refreshStatuses(true)} onAction={handleAction} onSavePort={handleSavePort} onResetPort={handleResetPort} />
-            : <SettingsPage settings={settings} onChange={setSettings} onSave={handleSaveSettings} saving={savingSettings} />
+            : page === 'settings'
+              ? <SettingsPage settings={settings} onChange={setSettings} onSave={handleSaveSettings} saving={savingSettings} onBrowsePath={handleBrowsePath} />
+              : <QuickLaunchPage onOpen={handleOpenQuickLink} openingLink={openingLink} />
         )}
 
         <footer className="app-footer"><span>AppServ Control Center <b>·</b> Developed by <strong>GMPEE1</strong></span><span>Made for Windows 10 / 11</span></footer>

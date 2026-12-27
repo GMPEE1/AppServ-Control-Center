@@ -1,6 +1,6 @@
 {
   "name": "appserv-control-center",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "GMPEE1 - Windows desktop control center for AppServ Apache and MySQL services",
   "main": "electron/main.cjs",
   "author": "GMPEE1",
@@ -45,9 +45,11 @@
     },
     "nsis": {
       "oneClick": false,
-      "allowToChangeInstallationDirectory": true,
+      "allowToChangeInstallationDirectory": false,
       "createDesktopShortcut": true,
-      "createStartMenuShortcut": true
+      "createStartMenuShortcut": true,
+      "perMachine": true,
+      "allowElevation": true
     }
   }
 }
